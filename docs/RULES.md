@@ -1,6 +1,6 @@
 # The group's rules (as implemented in `calc()`)
 
-**Seats and members.** 15 members hold 29 seats (default list in `MEMBERS_DEFAULT`). A member
+**Seats and members.** A new group starts empty; members are added on the Members tab. A member
 with several seats is shown as `Name 1`, `Name 2`, and so on. A member with one seat is just `Name`.
 Everything is calculated per seat, then added up per member.
 
@@ -22,8 +22,9 @@ the balance left is added, once per loan. The penalty is income for the group, l
 The Late tick box can add 30% by hand, but is ignored in a month where the automatic penalty was
 already charged. The automatic penalty can be switched off (`autoPen`).
 
-**Bank charges.** Typed per month. They are not taken off the running bank balance. At year-end
-they are charged to one member (default Chifundo) and reduce only that member's take-home.
+**Bank charges.** Typed per month and paid by one member (chosen on the Admin tab) from their own
+money, so they are not taken off the running balance. At year-end the total is added to that
+member's take-home and the same total is taken equally from every seat.
 
 **Year-end take-home (per seat).** Seed + shares paid (up to MK 40,000 a month) + an equal part of
 all income. Income = loan interest + late penalties + extra interest paid + share amounts paid above
@@ -32,7 +33,7 @@ the report also shows what each member still owes and the net if nothing more is
 
 ## Worked example
 
-Bertha borrows 500,000 in January.
+Mary borrows 500,000 in January.
 
 | | Amount |
 |---|---|

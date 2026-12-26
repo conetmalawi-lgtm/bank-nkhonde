@@ -11,15 +11,15 @@ top of `app.js` is the starting value.
   "assume": true,
   "autoPen": true,
   "chargesToChifundo": true,
-  "chargeMember": "Chifundo",
+  "chargeMember": "Mary",
   "locked": false,
   "pin": "1234",
-  "members": [["Bertha", 1], ["Chiku", 5]],
+  "members": [["Mary", 1], ["John", 5]],
   "months": {
     "1": {
       "charges": 2500,
       "rows": {
-        "Bertha":  { "seed": 150000, "share": 40000, "loan": 500000, "rate": 20,
+        "Mary":  { "seed": 150000, "share": 40000, "loan": 500000, "rate": 20,
                      "repay": 100000, "late": true, "extra": 0 }
       }
     }
@@ -27,7 +27,7 @@ top of `app.js` is the starting value.
 }
 ```
 
-- `members`: `[name, seats]` pairs. Seat ids are built from them: `Chiku 1` ... `Chiku 5`, or `Bertha` for one seat.
+- `members`: `[name, seats]` pairs. Seat ids are built from them: `John 1` ... `John 5`, or `Mary` for one seat.
 - `months`: keys `"1"` to `"12"`. Only months that have entries exist. `rows` is keyed by seat id.
   A field that was never typed is simply missing (missing means "blank", not zero, for `touched()`).
 - `rate` blank means use `settings.rate`. `late` is the manual penalty tick, absent when off.
@@ -55,3 +55,6 @@ S (state)  ->  calc()  ->  render...() / buildReport()
 - The month table updates in place while typing (`updateMonthCalc`) so inputs keep focus.
 - Exports build a neutral report object (`buildReport`: titles, headings, rows, totals) and then three
   writers turn it into .xlsx, .docx or a printable page.
+
+`year` and `cur` are the open year and the currency label (missing means 2026 and MK). `books` holds the
+other years, each with its own `months`, `members` and `settings`. See `changeYear()`.
