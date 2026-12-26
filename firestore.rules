@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function me() { return request.auth.uid; }
+
+    // Which group each person belongs to. Private to that person.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && me() == uid;
+    }
+
+    // One group and its records.
+    match /groups/{gid} {
+      function isAdmin() {
+        return get(/databases/$(database)/documents/groups/$(gid)).data.owner == me();
+      }
+      function isApproved() {
+        return exists(/databases/$(database)/documents/groups/$(gid)/members/$(me()))
+          && get(/databases/$(database)/documents/groups/$(gid)/members/$(me())).data.status == 'approved';
+      }
+
+      // Only the admin and approved members can open the records. Nobody can list groups.
+      allow get: if request.auth != null && (resource.data.owner == me() || isApproved());
+      allow create: if request.auth != null && request.resource.data.owner == me();
+      // Only the admin can change the records.
+      allow update: if request.auth != null && resource.data.owner == me()
+        && request.resource.data.owner == me();
+
+      match /members/{uid} {
+        allow get: if request.auth != null && (me() == uid || isAdmin());
+        allow list: if request.auth != null && isAdmin();
+        // Anyone with the code can ask to join, but only as "pending".
+        allow create: if request.auth != null && me() == uid
+          && exists(/databases/$(database)/documents/groups/$(gid))
+          && request.resource.data.keys().hasOnly(['name', 'email', 'status'])
+          && request.resource.data.status == 'pending'
+          && request.resource.data.email == request.auth.token.email;
+        // Only the admin can approve.
+        allow update: if request.auth != null && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+        allow delete: if request.auth != null && (me() == uid || isAdmin());
+      }
+    }
+  }
+}

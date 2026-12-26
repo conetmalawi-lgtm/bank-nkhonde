@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sharp Minds Nkhonde 2026</title>
+<title>Bank Bank Nkhonde App</title>
 <meta name="theme-color" content="#167a4e">
-<meta name="description" content="Record keeping for a rotating savings and loans group (nkhonde): shares, loans, repayments, due dates and year-end take-home.">
+<meta name="description" content="Savings, loans and year-end payouts for village savings groups, even offline. Developed by Computer and Networking Solution, Malawi.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="account"></div>
 <div id="app"></div>
-<script src="app.js"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="auth.js"></script>
 <script>
   // Offline support. Works only over https or on localhost, not from file://
   if ("serviceWorker" in navigator && location.protocol !== "file:") {

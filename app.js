@@ -1,4 +1,4 @@
-/* Sharp Minds Nkhonde, application code. No build step and no dependencies.
+/* Bank Bank Nkhonde, application code. No build step and no dependencies.
    Where to look (search for these names):
      state and saving .... DEFAULT_STATE, persist(), markDirty(), backup(), restoreFile()
      calc() .............. all money rules: balances, loan due dates, penalties, year-end
@@ -7,32 +7,45 @@
      EXPORT .............. Excel (.xlsx) and Word (.docx) writers, PDF through print
    See README.md for the rules and the data model. */
 var DEFAULT_STATE={
-  "v": 1,
-  "settings": {
-    "seed": 150000,
-    "share": 40000,
-    "rate": 20,
-    "pen": 30,
-    "dueMonths": 2
-  },
-  "assume": true,
-  "chargesToChifundo": true,
+  "v": 2,
+  "settings": {},
+  "assume": false,
+  "chargesToChifundo": false,
   "months": {}
 };
 (function(){
-var MEMBERS_DEFAULT=[["Bertha",1],["Chiku",5],["Stephen",2],["Everess",4],["Chifundo",4],["Ellen",2],["Mwayiwawo",2],["Joana",1],["Winnie",2],["Benjamin",1],["Rose",1],["Wezillina",1],["Jana",1],["Gladys",1],["Racheal",1]];
+var MEMBERS_DEFAULT=[];
 var MEMBERS=[],SEATS=[];
 function seatIds(name,n){var a=[];for(var i=1;i<=n;i++)a.push(n>1?name+" "+i:name);return a;}
 function buildSeats(){MEMBERS=S.members.map(function(m){return[m[0],m[1]];});SEATS=[];MEMBERS.forEach(function(m){seatIds(m[0],m[1]).forEach(function(id){SEATS.push({id:id,member:m[0]});});});}
+function YR(){return Number(S.year)||2026;}
+function CUR(){return S.cur||"MK";}
+// Each year is a separate book. The open one is S.months; the others wait in S.books.
+function changeYear(y){
+  var b=S.books||(S.books={}),old=YR();if(y===old)return;
+  b[old]=JSON.parse(JSON.stringify({months:S.months,members:S.members,settings:S.settings,chargeMember:S.chargeMember||"",chargesToChifundo:!!S.chargesToChifundo}));
+  var n=b[y];S.year=y;S.months=n?n.months:{};
+  if(n){S.members=n.members;S.settings=n.settings;S.chargesToChifundo=n.chargesToChifundo;if(n.chargeMember)S.chargeMember=n.chargeMember;else delete S.chargeMember;delete b[y];}
+  buildSeats();markDirty();
+}
+// New groups start blank. The admin must type these before records can be entered.
+var NEED=[["seed","seed"],["share","monthly share"],["rate","loan interest"],["pen","late penalty"],["dueMonths","months to repay a loan"]];
+function missing(){return NEED.filter(function(n){return S.settings[n[0]]===undefined;}).map(function(n){return n[1];});}
+function askAmounts(main){
+  var x=missing();if(!x.length||RO())return false;
+  main.append(el("p",{class:"hint",text:"Set your group's amounts first. Still blank: "+x.join(", ")+". Type 0 for anything your group does not use."}),el("button",{class:"btn",text:"Set amounts",onclick:function(){go("admin");}}));return true;
+}
 function DM(){var d=S.settings.dueMonths;return d===undefined?2:Math.max(1,Math.round(num(d)));}
 function AUTO(){return S.autoPen!==false;}
-function dueShort(d){if(d===undefined)return"";var y=2026+Math.floor((d-1)/12);return MON[(d-1)%12].slice(0,3)+(y!==2026?" "+y:"");}
-function dueLabel(d){if(d===undefined)return"";var y=2026+Math.floor((d-1)/12);return MON[(d-1)%12].slice(0,3)+" "+y;}
-function ensureMembers(){if(S.settings&&S.settings.dueMonths===undefined)S.settings.dueMonths=2;if(!S.members||!S.members.length)S.members=MEMBERS_DEFAULT.map(function(m){return[m[0],m[1]];});buildSeats();}
+function dueShort(d){if(d===undefined)return"";var y=YR()+Math.floor((d-1)/12);return MON[(d-1)%12].slice(0,3)+(y!==YR()?" "+y:"");}
+function dueLabel(d){if(d===undefined)return"";var y=YR()+Math.floor((d-1)/12);return MON[(d-1)%12].slice(0,3)+" "+y;}
+function ensureMembers(){if(!(S.v>=2)&&S.settings&&S.settings.dueMonths===undefined)S.settings.dueMonths=2;if(!S.members||!S.members.length)S.members=MEMBERS_DEFAULT.map(function(m){return[m[0],m[1]];});if(S.chargesToChifundo&&!S.chargeMember&&S.members.some(function(m){return m[0]==="Chifundo";}))S.chargeMember="Chifundo";/* older saved records */buildSeats();}
 var MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
-var S=JSON.parse(JSON.stringify(DEFAULT_STATE));var KEY="sharpminds_nkhonde_2026";
-try{var saved=localStorage.getItem(KEY);if(saved){var P=JSON.parse(saved);if(P&&P.months)S=P;}}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S));return true;}catch(e){return false;}}
+var S=JSON.parse(JSON.stringify(DEFAULT_STATE));var KEY=window.NK_KEY||"sharpminds_nkhonde_2026";
+function RO(){return!!window.NK_READONLY;} // approved members can look but not change
+function loadSaved(){try{var saved=localStorage.getItem(KEY);if(saved){var P=JSON.parse(saved);if(P&&P.months){if(!P.settings){P=Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)),P);P.v=2;}S=P;}}}catch(e){}}
+loadSaved();
+function persist(){if(RO())return true;try{localStorage.setItem(KEY,JSON.stringify(S));if(window.NK_CHANGED)window.NK_CHANGED();return true;}catch(e){return false;}}
 var dirty=false,artifactApi=null,saving=false,saveMsg="";
 ensureMembers();
 var app=document.getElementById("app");
@@ -48,7 +61,7 @@ function el(tag,props){
   for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null)continue;if(Array.isArray(c))c.forEach(function(x){if(x!=null)e.append(x.nodeType?x:document.createTextNode(x));});else e.append(c.nodeType?c:document.createTextNode(c));}
   return e;
 }
-function PP(){return S.settings.pen===undefined?30:num(S.settings.pen);}
+function PP(){return S.settings.pen===undefined&&!(S.v>=2)?30:num(S.settings.pen);}
 function num(v){var n=Number(v);return isFinite(n)?n:0;}
 function fmt(n){n=n||0;var r=Math.round(n);if(Math.abs(n-r)<0.005)return r.toLocaleString("en-US");return n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function monthObj(m){if(!S.months[m])S.months[m]={rows:{}};if(!S.months[m].rows)S.months[m].rows={};return S.months[m];}
@@ -79,11 +92,11 @@ function calc(){
   }
   var income=0,seedT=0,baseT=0,owes=0;
   SEATS.forEach(function(s){var a=seats[s.id];a.out=a.due-a.repaid;a.income=a.interest+a.penAdd+a.extra+a.shpen;income+=a.income;seedT+=a.seed;baseT+=a.base;owes+=Math.max(0,a.out);});
-  var per=income/SEATS.length,members=[];
+  var per=SEATS.length?income/SEATS.length:0,members=[];
   MEMBERS.forEach(function(mm){
     var o={name:mm[0],seats:mm[1],seed:0,shares:0,inc:per*mm[1],owes:0,charges:0};
     SEATS.forEach(function(s){if(s.member===mm[0]){o.seed+=seats[s.id].seed;o.shares+=seats[s.id].base;o.owes+=seats[s.id].out;}});
-    if(mm[0]===(S.chargeMember||"Chifundo")&&S.chargesToChifundo)o.charges=charges;
+    if(S.chargesToChifundo&&MEMBERS.some(function(x){return x[0]===S.chargeMember;}))o.charges=charges/SEATS.length*mm[1]-(mm[0]===S.chargeMember?charges:0);
     o.take=o.seed+o.shares+o.inc-o.charges;o.net=o.take-o.owes;members.push(o);
   });
   return{seats:seats,months:months,income:income,seedT:seedT,baseT:baseT,owes:owes,per:per,members:members,charges:charges};
@@ -91,36 +104,38 @@ function calc(){
 
 /* ---------- views ---------- */
 var view="month-1";
-function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view="month-1";render();}
+function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view=S.members.length||RO()?"month-1":"members";if(RO()&&(view==="members"||view==="admin"||view==="paste"))view="month-1";render();}
 window.addEventListener("hashchange",route);
 function go(v){if(location.hash==="#"+v)route();else location.hash="#"+v;}
 
 var storeOk=true,lastSaved="";
 function markDirty(){storeOk=persist();lastSaved=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});var b=document.getElementById("savebar");if(b)updateSaveBar(b);}
 function updateSaveBar(b){
-  b.textContent="";
-  b.className=storeOk?"savebar":"savebar warn";
-  b.append(el("span",{text:storeOk?("Saved on this device"+(lastSaved?" at "+lastSaved:"")+". Press Backup now and then."):"This browser would not save. Use Backup to keep your work."}));
+  b.textContent="";var nk=window.NK&&NK.opened?NK:null;
+  b.className=storeOk&&!(nk&&nk.warn)?"savebar":"savebar warn";
+  b.append(el("span",{text:storeOk&&nk?(nk.text||""):storeOk?("Saved on this device"+(lastSaved?" at "+lastSaved:"")+". Press Backup now and then."):"This browser would not save. Use Backup to keep your work."}));
   var box=el("span",{class:"bk"});
-  box.append(el("button",{class:"btn ghost",text:"Backup",onclick:backup}),el("button",{class:"btn ghost",text:"Restore",onclick:function(){document.getElementById("restore").click();}}),el("button",{class:"btn ghost",text:"Export",onclick:function(){location.hash="#export";}}));
+  box.append(el("button",{class:"btn ghost",text:"Backup",onclick:backup}));if(!RO())box.append(el("button",{class:"btn ghost",text:"Restore",onclick:function(){document.getElementById("restore").click();}}));box.append(el("button",{class:"btn ghost",text:"Export",onclick:function(){location.hash="#export";}}));
   b.append(box);
 }
 function backup(){
   var blob=new Blob([JSON.stringify(S)],{type:"application/json"});var a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download="sharp-minds-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();
+  a.href=URL.createObjectURL(blob);a.download="bank-bank-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();
 }
 function restoreFile(f){
-  var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P||!P.months||!P.settings)throw 0;if(!confirm("Replace everything in the app with this backup?"))return;S=P;ensureMembers();persist();render();}catch(e){alert("That file is not a Sharp Minds backup.");}};r.readAsText(f);
+  var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P||!P.months||!P.settings)throw 0;if(!confirm("Replace everything in the app with this backup?"))return;S=P;ensureMembers();persist();render();}catch(e){alert("That file is not a Bank Bank Nkhonde backup.");}};r.readAsText(f);
 }
 function render(){
   app.textContent="";
+  function own(x){return RO()?"":x;}
   var bar=el("div",{id:"savebar",class:"savebar"});updateSaveBar(bar);
   var nav=el("div",{class:"tabs"});
   MON.forEach(function(n,i){var m=i+1;var c=el("a",{href:"#month-"+m,class:"tab"+(view==="month-"+m?" act":"")+(touched(m)?" has":""),text:n.slice(0,3)});nav.append(c);});
-  nav.append(el("a",{href:"#loans",class:"tab wide"+(view==="loans"?" act":""),text:"Loans"}),el("a",{href:"#year-end",class:"tab wide"+(view==="year-end"?" act":""),text:"Year-end"}),el("a",{href:"#members",class:"tab wide"+(view==="members"?" act":""),text:"Members"}),el("a",{href:"#paste",class:"tab wide"+(view==="paste"?" act":""),text:"Paste"}),el("a",{href:"#admin",class:"tab wide"+(view==="admin"?" act":""),text:"Admin"}),el("a",{href:"#export",class:"tab wide"+(view==="export"?" act":""),text:"Export"}));
-  app.append(el("header",{},el("h1",{text:"Sharp Minds Nkhonde"}),el("p",{class:"sub",text:"2026 community banking record"})),bar,nav);
+  nav.append(el("a",{href:"#loans",class:"tab wide"+(view==="loans"?" act":""),text:"Loans"}),el("a",{href:"#year-end",class:"tab wide"+(view==="year-end"?" act":""),text:"Year-end"}),own(el("a",{href:"#members",class:"tab wide"+(view==="members"?" act":""),text:"Members"})),own(el("a",{href:"#paste",class:"tab wide"+(view==="paste"?" act":""),text:"Paste"})),own(el("a",{href:"#admin",class:"tab wide"+(view==="admin"?" act":""),text:"Admin"})),el("a",{href:"#export",class:"tab wide"+(view==="export"?" act":""),text:"Export"}));
+  app.append(el("header",{},el("h1",{text:"Bank Bank Nkhonde"}),el("p",{class:"sub",text:(window.NK&&NK.s&&NK.s.group)||"Community banking record"})),bar,nav);
   var main=el("main");app.append(main);var ri=el("input",{type:"file",id:"restore",accept:".json,application/json",style:"display:none"});ri.addEventListener("change",function(){if(ri.files[0])restoreFile(ri.files[0]);ri.value="";});app.append(ri);
   if(view==="loans")renderLoans(main);else if(view==="year-end")renderYear(main);else if(view==="members")renderMembers(main);else if(view==="admin")renderAdmin(main);else if(view==="paste")renderPaste(main);else if(view==="export")renderExport(main);else renderMonth(main,Number(view.split("-")[1]));
+  if(RO()&&view.indexOf("month-")===0){main.querySelectorAll("input").forEach(function(i){i.disabled=true;i.placeholder="";});main.querySelectorAll("button,p.hint").forEach(function(x){x.remove();});if(!S.members.length)main.append(el("p",{class:"hint",text:"The group admin has not added any records yet."}));}
   
 }
 
@@ -134,11 +149,14 @@ function inp(m,seat,field,ph,wide){
 var cellRefs={};
 function renderMonth(main,m){
   cellRefs={};
-  main.append(el("h2",{text:MON[m-1]+" 2026"}));
+  main.append(el("h2",{text:MON[m-1]+" "+YR()}));
+  if(!S.members.length){main.append(el("p",{class:"hint",text:"Add your group's members first, then come back here."}),el("button",{class:"btn",text:"Add members",onclick:function(){go("members");}}));return;}
+  if(askAmounts(main))return;
+  main.append(el("p",{class:"hint",text:"Leave Rate % blank to use your group's interest of "+num(S.settings.rate)+"%."}));
   if(!touched(m)&&m===1)main.append(el("p",{class:"hint",text:"Start here. Press 'Fill standard amounts' to put the usual seed and share against every seat, then add loans and repayments from the month's summary and press Save."}));
   var tools=el("div",{class:"tools"},
     el("button",{class:"btn ghost",text:"Fill standard amounts",onclick:function(){SEATS.forEach(function(s){var o=rowObj(m,s.id);if(o.share===undefined)o.share=num(S.settings.share);if(m===1&&o.seed===undefined)o.seed=num(S.settings.seed);});markDirty();render();}}),
-    el("label",{class:"inline"},"Bank charges this month (MK) ",(function(){var i=el("input",{type:"number",step:"any",class:"num",inputmode:"decimal"});var c=(S.months[m]||{}).charges;if(c!==undefined)i.value=c;i.addEventListener("input",function(){var mo=monthObj(m);if(i.value==="")delete mo.charges;else mo.charges=Number(i.value);markDirty();updateMonthCalc(m);});return i;})()));
+    el("label",{class:"inline"},"Bank charges this month ("+CUR()+") ",(function(){var i=el("input",{type:"number",step:"any",class:"num",inputmode:"decimal"});var c=(S.months[m]||{}).charges;if(c!==undefined)i.value=c;i.addEventListener("input",function(){var mo=monthObj(m);if(i.value==="")delete mo.charges;else mo.charges=Number(i.value);markDirty();updateMonthCalc(m);});return i;})()));
   main.append(tools);
   var head=["Seat"];if(m===1)head.push("Seed");head.push("Share","Owed from before","New loan","Rate %","Repaid","Balance after repaid","Late (+"+PP()+"%)","Extra interest paid","Final balance","Loan due");
   var tb=el("table",{class:"grid"}),thead=el("thead"),trh=el("tr");
@@ -146,9 +164,9 @@ function renderMonth(main,m){
   thead.append(trh);tb.append(thead);var tbody=el("tbody");
   SEATS.forEach(function(s){
     var tr=el("tr");tr.append(el("td",{class:"seat",text:s.id}));
-    if(m===1)tr.append(el("td",{},inp(m,s.id,"seed",fmt(num(S.settings.seed)))));
+    if(m===1)tr.append(el("td",{},inp(m,s.id,"seed","")));
     var bfc=el("td",{class:"due"});cellRefs["bf:"+s.id]=bfc;var curc=el("td",{class:"due"});cellRefs["cur:"+s.id]=curc;
-    tr.append(el("td",{},inp(m,s.id,"share",fmt(num(S.settings.share)))),bfc,el("td",{},inp(m,s.id,"loan","",true)),el("td",{},inp(m,s.id,"rate",String(S.settings.rate))),el("td",{},inp(m,s.id,"repay","",true)),curc,lateCell(m,s.id),el("td",{},inp(m,s.id,"extra","")));
+    tr.append(el("td",{},inp(m,s.id,"share","")),bfc,el("td",{},inp(m,s.id,"loan","",true)),el("td",{},inp(m,s.id,"rate","")),el("td",{},inp(m,s.id,"repay","",true)),curc,lateCell(m,s.id),el("td",{},inp(m,s.id,"extra","")));
     var due=el("td",{class:"due",text:""});cellRefs[s.id]=due;var dtd=el("td",{class:"due dcol"});cellRefs["dueM:"+s.id]=dtd;tr.append(due,dtd);tbody.append(tr);
   });
   tb.append(tbody);tb.className="grid mon";Array.prototype.forEach.call(tbody.rows,function(r){Array.prototype.forEach.call(r.cells,function(c,i){c.setAttribute("data-label",head[i]||"");});});
@@ -178,7 +196,7 @@ function updateMonthCalc(m){
   });
   var tt=cellRefs._tot||{};Object.keys(tt).forEach(function(k){tt[k].textContent=T[k]?fmt(T[k]):"";});
   var box=document.getElementById("msum");if(!box)return;box.textContent="";
-  function card(l,v,cls){return el("div",{class:"card "+(cls||"")},el("div",{class:"lab",text:l}),el("div",{class:"val",text:"MK "+fmt(v)}));}
+  function card(l,v,cls){return el("div",{class:"card "+(cls||"")},el("div",{class:"lab",text:l}),el("div",{class:"val",text:CUR()+" "+fmt(v)}));}
   box.append(card("Total collected",mc.collected),card("Loans issued out",mc.loaned),card("Bank charges",mc.charges),card("Left in account (running)",mc.balance));
 }
 
@@ -224,7 +242,7 @@ function renderMembers(main){
   var tot=0;S.members.forEach(function(m){tot+=m[1];});
   main.append(el("p",{class:"hint",text:S.members.length+" members, "+tot+" seats in total."}));
   main.append(el("h3",{text:"Add a new member"}));
-  var an=el("input",{type:"text",class:"txt",placeholder:"Name",maxlength:"30"}),as=el("input",{type:"number",class:"num",min:"1",max:"30",value:"1"});
+  var an=el("input",{type:"text",class:"txt",placeholder:"Name",maxlength:"30"}),as=el("input",{type:"number",class:"num",min:"1",max:"30"});
   var add=el("button",{class:"btn",text:"Add member",onclick:function(){var e=nameError(an.value,Number(as.value),-1);if(e){msg.textContent=e;return;}S.members.push([an.value.trim(),Number(as.value)]);buildSeats();markDirty();render();}});
   main.append(el("div",{class:"tools"},an,el("label",{class:"inline"},"Seats ",as),add));
   main.append(msg);
@@ -235,7 +253,7 @@ function renderLoans(main){
   main.append(el("h2",{text:"Loans tracker"}));
   var open=SEATS.filter(function(s){return C.seats[s.id].out>0.5;});
   var totOut=0;open.forEach(function(s){totOut+=C.seats[s.id].out;});
-  main.append(el("div",{class:"cards"},el("div",{class:"card"},el("div",{class:"lab",text:"Total still owing"}),el("div",{class:"val warn",text:"MK "+fmt(totOut)})),el("div",{class:"card"},el("div",{class:"lab",text:"Members with a balance"}),el("div",{class:"val",text:String(open.length)}))));
+  main.append(el("div",{class:"cards"},el("div",{class:"card"},el("div",{class:"lab",text:"Total still owing"}),el("div",{class:"val warn",text:CUR()+" "+fmt(totOut)})),el("div",{class:"card"},el("div",{class:"lab",text:"Members with a balance"}),el("div",{class:"val",text:String(open.length)}))));
   var any=SEATS.some(function(s){return C.seats[s.id].lent>0;});
   if(!any){main.append(el("p",{class:"hint",text:"No loans entered yet. Add new loans and repayments in the month tabs and they will appear here."}));return;}
   main.append(el("h3",{text:"Balance by seat"}));
@@ -253,16 +271,16 @@ function renderLoans(main){
 }
 
 function setting(label,key,suffix){
-  var i=el("input",{type:"number",step:"any",class:"num w",inputmode:"decimal"});i.value=S.settings[key];if(S.locked)i.disabled=true;
-  i.addEventListener("input",function(){S.settings[key]=Number(i.value)||0;markDirty();});
+  var i=el("input",{type:"number",step:"any",class:"num w",inputmode:"decimal"});i.value=S.settings[key]===undefined?"":S.settings[key];if(S.locked)i.disabled=true;
+  i.addEventListener("input",function(){if(i.value==="")delete S.settings[key];else S.settings[key]=Number(i.value)||0;markDirty();});
   return el("label",{class:"inline"},label+" ",i,suffix||"");
 }
 function chargeSetting(){
   var c=el("input",{type:"checkbox"});c.checked=!!S.chargesToChifundo;c.addEventListener("change",function(){S.chargesToChifundo=c.checked;markDirty();render();});
-  var sel=el("select",{class:"txt"});var cur=S.chargeMember||"Chifundo";if(!S.members.some(function(m){return m[0]===cur;}))cur=S.members[0][0];
+  var sel=el("select",{class:"txt"});var cur=S.chargeMember||"";if(!S.members.some(function(m){return m[0]===cur;}))cur="";sel.append(el("option",{value:"",text:"Choose a member"}));
   S.members.forEach(function(m){var o=el("option",{value:m[0],text:m[0]});if(m[0]===cur)o.selected=true;sel.append(o);});
-  sel.addEventListener("change",function(){S.chargeMember=sel.value;markDirty();render();});
-  return el("label",{class:"inline"},c," Take the monthly bank charges from ",sel,"'s payout");
+  sel.addEventListener("change",function(){S.chargeMember=sel.value;if(!sel.value)delete S.chargeMember;markDirty();render();});
+  return el("label",{class:"inline"},c," Bank charges are paid by ",sel,". At year-end, pay them back and split the cost across all seats");
 }
 
 var adminOpen=false;
@@ -279,15 +297,21 @@ function renderAdmin(main){
   var seats=SEATS.length,sd=num(S.settings.seed),sh=num(S.settings.share);
   main.append(el("div",{class:"cards"},
     el("div",{class:"card"},el("div",{class:"lab",text:"Seats"}),el("div",{class:"val",text:String(seats)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Seed expected (January)"}),el("div",{class:"val",text:"MK "+fmt(seats*sd)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Shares expected each month"}),el("div",{class:"val",text:"MK "+fmt(seats*sh)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Seed + 12 months of shares"}),el("div",{class:"val",text:"MK "+fmt(seats*(sd+12*sh))}))));
+    el("div",{class:"card"},el("div",{class:"lab",text:"Seed expected (January)"}),el("div",{class:"val",text:CUR()+" "+fmt(seats*sd)})),
+    el("div",{class:"card"},el("div",{class:"lab",text:"Shares expected each month"}),el("div",{class:"val",text:CUR()+" "+fmt(seats*sh)})),
+    el("div",{class:"card"},el("div",{class:"lab",text:"Seed + 12 months of shares"}),el("div",{class:"val",text:CUR()+" "+fmt(seats*(sd+12*sh))}))));
   main.append(el("p",{class:"hint",text:"Set the amounts once here. Every month uses them as the standard, and the year-end figures are worked out from them. Lock them when you are happy so nobody changes them by accident."}));
   var chk=function(label,key){var c=el("input",{type:"checkbox"});c.checked=!!S[key];if(S.locked)c.disabled=true;c.addEventListener("change",function(){S[key]=c.checked;markDirty();render();});return el("label",{class:"inline"},c," "+label);};
   var ac=el("input",{type:"checkbox"});ac.checked=S.autoPen!==false;if(S.locked)ac.disabled=true;ac.addEventListener("change",function(){S.autoPen=ac.checked;markDirty();render();});var acl=el("label",{class:"inline"},ac," Add the late penalty automatically when a loan is still unpaid after its due month");
   var cs=chargeSetting();if(S.locked){var q=cs.querySelectorAll("input,select");for(var k=0;k<q.length;k++)q[k].disabled=true;}
+  var ys=el("select",{class:"txt",id:"yr"}),ny=new Date().getFullYear(),yl=[YR()];for(var yy=ny-1;yy<=ny+1;yy++)yl.push(yy);Object.keys(S.books||{}).forEach(function(k){yl.push(Number(k));});
+  yl.filter(function(v,i){return yl.indexOf(v)===i;}).sort().forEach(function(v){var o=el("option",{value:String(v),text:String(v)+((S.books||{})[v]?" (has records)":"")});if(v===YR())o.selected=true;ys.append(o);});
+  ys.addEventListener("change",function(){var y=Number(ys.value),has=(S.books||{})[y];
+    if(confirm(has?"Open the "+y+" records? Your "+YR()+" records are kept.":"Start "+y+" with empty months?\n\nMembers and amounts are carried over. Your "+YR()+" records are kept, and you can come back to them here.\n\nLoans still unpaid in "+YR()+" are not carried over."))changeYear(y);render();});
+  var cu=el("input",{type:"text",class:"txt",id:"cur",maxlength:"5",value:CUR(),style:"min-width:0;width:90px;flex:none"});cu.addEventListener("change",function(){var v=cu.value.trim().toUpperCase();if(!/^[A-Z$]{1,5}$/.test(v)){cu.value=CUR();return;}S.cur=v;markDirty();render();});if(S.locked){ys.disabled=true;cu.disabled=true;}
   main.append(el("div",{class:"settings"},
-    setting("Seed per seat (MK)","seed"),setting("Monthly share per seat (MK)","share"),setting("Default loan interest (%)","rate"),setting("Late penalty (%)","pen"),setting("Months allowed to repay a loan","dueMonths"),acl,
+    el("label",{class:"inline"},"Year ",ys),el("label",{class:"inline"},"Currency ",cu," such as MK, ZMW, TZS, KES or USD. This changes the label, not the amounts."),
+    setting("Seed per seat ("+CUR()+")","seed"),setting("Monthly share per seat ("+CUR()+")","share"),setting("Default loan interest (%)","rate"),setting("Late penalty (%)","pen"),setting("Months allowed to repay a loan","dueMonths"),acl,
     chk("Treat months with nothing entered as fully paid (use this to see December before it is in)","assume"),cs));
   var lk=el("button",{class:"btn"+(S.locked?" ghost":""),text:S.locked?"Unlock amounts":"Lock amounts",onclick:function(){S.locked=!S.locked;markDirty();render();}});
   main.append(el("h3",{text:"Lock"}),el("div",{class:"tools"},lk,el("span",{class:"hint",style:"margin:0",text:S.locked?"Amounts are locked.":"Amounts can be edited."})));
@@ -295,6 +319,7 @@ function renderAdmin(main){
   var fillBtn=el("button",{class:"btn ghost",text:"Fill standard amounts in all 12 months"});
   var note=el("span",{class:"hint",style:"margin:0",text:"Puts the seed (January) and the monthly share into every seat that is still blank. Anything you already typed stays."});
   fillBtn.addEventListener("click",function(){
+    if(missing().length){note.textContent="Set the amounts above first. Still blank: "+missing().join(", ")+".";return;}
     if(fillBtn.dataset.sure!=="1"){fillBtn.dataset.sure="1";fillBtn.textContent="Yes, fill all months";note.textContent="Tap again to confirm.";return;}
     for(var m=1;m<=12;m++){SEATS.forEach(function(s){var o=rowObj(m,s.id);if(o.share===undefined)o.share=num(S.settings.share);if(m===1&&o.seed===undefined)o.seed=num(S.settings.seed);});}
     markDirty();render();
@@ -309,7 +334,7 @@ function renderAdmin(main){
 }
 
 var PS={m:1,text:"",items:null};
-function parseAmt(s){if(!s)return NaN;s=String(s).toLowerCase().replace(/mk|,|\s/g,"");var mult=1;if(/k$/.test(s)){mult=1000;s=s.slice(0,-1);}else if(/m$/.test(s)){mult=1000000;s=s.slice(0,-1);}var n=parseFloat(s);return isNaN(n)?NaN:Math.round(n*mult*100)/100;}
+function parseAmt(s){if(!s)return NaN;s=String(s).toLowerCase().split(CUR().toLowerCase()).join("").replace(/mk|,|\s/g,"");var mult=1;if(/k$/.test(s)){mult=1000;s=s.slice(0,-1);}else if(/m$/.test(s)){mult=1000000;s=s.slice(0,-1);}var n=parseFloat(s);return isNaN(n)?NaN:Math.round(n*mult*100)/100;}
 function parsePaste(text){
   var items=[],bad=[];
   var seatRe=SEATS.map(function(s){return{id:s.id,key:s.id.toLowerCase().replace(/\s+/g,"")};}).sort(function(a,b){return b.key.length-a.key.length;});
@@ -318,7 +343,7 @@ function parsePaste(text){
     var line=raw.trim();if(!line)return;
     line=line.replace(/^\[?\d{1,2}[\/\.-]\d{1,2}[\/\.-]\d{2,4},?\s*\d{1,2}:\d{2}(:\d{2})?\s*([ap]m)?\]?\s*[-–]?\s*/i,"");
     var cm=/^([^:]{1,40}):\s+(.*)$/.exec(line);if(cm&&findSeat(cm[2].toLowerCase()))line=cm[2];
-    var low=line.toLowerCase(),compact=low.replace(/\s+/g,"");
+    var low=line.toLowerCase().split(CUR().toLowerCase()+" ").join(" "),compact=low.replace(/\s+/g,"");
     var fs=findSeat(low),seat=fs?fs.id:null,rest=fs?fs.rest:low;
     var pairs=[],kre=/(seed|share|loan|repaid|repay|extra|late|charges?)\s*[:=\-]?\s*(?:mk\s*)?(\d[\d,\.]*\s*[km]?\b)?/gi,mm;
     while((mm=kre.exec(rest))){
@@ -329,7 +354,7 @@ function parsePaste(text){
     if(!pairs.length){bad.push({raw:raw,why:"No amount and keyword found (seed, share, loan, repaid, late, extra, charges)."});return;}
     pairs.forEach(function(p){
       if(p.f==="charges"){items.push({raw:raw,f:"charges",v:p.v});return;}
-      if(!seat){bad.push({raw:raw,why:"Could not tell which seat this is for. Use the seat name, such as Chiku 1."});return;}
+      if(!seat){bad.push({raw:raw,why:"Could not tell which seat this is for. Use the seat name, such as John 1."});return;}
       items.push({raw:raw,seat:seat,f:p.f,v:p.v});
     });
   });
@@ -340,7 +365,8 @@ function parsePaste(text){
 var FL={seed:"Seed",share:"Share",loan:"New loan",repaid:"Repaid",extra:"Extra interest",late:"Late (penalty)",charges:"Bank charges"};
 function renderPaste(main){
   main.append(el("h2",{text:"Paste from WhatsApp"}));
-  main.append(el("p",{class:"hint",text:"Copy the messages from the WhatsApp group, paste them below, choose the month and press Read. One entry per line, for example: Bertha repaid 100000 / Chiku 1 loan 500k / Gladys late / Winnie 2 share 40000 / charges 2500. Nothing is saved until you press Add to month."}));
+  if(askAmounts(main))return;
+  main.append(el("p",{class:"hint",text:"Copy the messages from the WhatsApp group, paste them below, choose the month and press Read. One entry per line, for example: Mary repaid 100000 / John 1 loan 500k / Grace late / Peter 2 share 40000 / charges 2500. Nothing is saved until you press Add to month."}));
   var sel=el("select",{class:"txt"});MON.forEach(function(n,i){var o=el("option",{value:String(i+1),text:n});if(i+1===PS.m)o.selected=true;sel.append(o);});
   sel.addEventListener("change",function(){PS.m=Number(sel.value);PS.items=null;render();});
   var ta=el("textarea",{class:"txt",rows:"9",placeholder:"Paste WhatsApp messages here",style:"width:100%;box-sizing:border-box;font-size:15px"});ta.value=PS.text;
@@ -417,7 +443,7 @@ function secMonth(C,m){
     var row=[s.id];if(m===1)row.push(num(r.seed));
     row.push(num(r.share),mc.bf[s.id]||0,num(r.loan),rate,num(r.repay),mc.cur[s.id]||0,mc.pens[s.id]||0,num(r.extra),mc.bal[s.id]||0,mc.dueM[s.id]===undefined?"":dueLabel(mc.dueM[s.id]));rows.push(row);});
   var ri=head.indexOf("Rate %");
-  return{title:MON[m-1]+" 2026",sheet:MON[m-1],head:head,rows:rows,tot:sumRow(rows,[ri]),note:mc.charges?"Bank charges this month: MK "+fmt(mc.charges):""};
+  return{title:MON[m-1]+" "+YR(),sheet:MON[m-1],head:head,rows:rows,tot:sumRow(rows,[ri]),note:mc.charges?"Bank charges this month: "+CUR()+" "+fmt(mc.charges):""};
 }
 function secSummary(C,f,t){
   var rows=[];for(var m=f;m<=t;m++){var mc=C.months[m];if(!mc.t)continue;rows.push([MON[m-1],mc.collected,mc.loaned,mc.charges,mc.balance]);}
@@ -441,7 +467,7 @@ function secMembers(C,f,t){
 }
 function secYear(C){
   var rows=C.members.map(function(o){return[o.name,o.seats,o.seed,o.shares,o.inc,o.charges,o.take,o.owes,o.net];});
-  return{title:"Year-end take-home (whole year)",sheet:"Year-end",head:["Member","Seats","Seed","Shares","Interest share","Charges","Take-home","Still owes","Net if nothing more is paid"],rows:rows,tot:sumRow(rows)};
+  return{title:"Year-end take-home (whole year)",sheet:"Year-end",head:["Member","Seats","Seed","Shares","Interest share","Charges (minus = refund)","Take-home","Still owes","Net if nothing more is paid"],rows:rows,tot:sumRow(rows)};
 }
 function buildReport(kind,f,t){
   var C=calc(),secs=[],s;
@@ -451,7 +477,7 @@ function buildReport(kind,f,t){
   if(kind==="year"||kind==="all")secs.push(secYear(C));
   if(!secs.length)secs.push({title:"Nothing to show",sheet:"Info",head:["Message"],rows:[["No entries for this period."]]});
   var kl=KINDS.filter(function(k){return k[0]===kind;})[0][1];
-  return{title:"Sharp Minds Nkhonde, "+kl,sub:(kind==="year"?"Whole year 2026":rangeLabel(f,t)+" 2026")+"  |  Made "+new Date().toLocaleDateString(),secs:secs,file:"Sharp-Minds-"+kl.replace(/[^A-Za-z]/g,"")+"-"+(kind==="year"?"2026":rangeLabel(f,t).replace(/ to /g,"-")+"-2026")};
+  return{title:"Bank Bank Nkhonde, "+kl,sub:(kind==="year"?"Whole year "+YR():rangeLabel(f,t)+" "+YR())+"  |  Made "+new Date().toLocaleDateString(),secs:secs,file:"Bank-Bank-"+kl.replace(/[^A-Za-z]/g,"")+"-"+(kind==="year"?YR():rangeLabel(f,t).replace(/ to /g,"-")+"-"+YR())};
 }
 function cellText(v,head){if(typeof v==="number")return(head==="Rate %"||head==="Seats")?String(v):fmt(v);return v===undefined||v===null?"":String(v);}
 function reportHtml(R){
@@ -540,12 +566,12 @@ function renderYear(main){
   main.append(el("h2",{text:"Year-end take-home"}));
   var any=SEATS.some(function(s){return C.seats[s.id].lent>0||C.seats[s.id].seed>0;});
   main.append(el("div",{class:"cards"},
-    el("div",{class:"card"},el("div",{class:"lab",text:"Seed money"}),el("div",{class:"val",text:"MK "+fmt(C.seedT)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Monthly shares"}),el("div",{class:"val",text:"MK "+fmt(C.baseT)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Interest and penalties earned"}),el("div",{class:"val",text:"MK "+fmt(C.income)})),
-    el("div",{class:"card"},el("div",{class:"lab",text:"Each seat's share of interest"}),el("div",{class:"val",text:"MK "+fmt(C.per)}))));
+    el("div",{class:"card"},el("div",{class:"lab",text:"Seed money"}),el("div",{class:"val",text:CUR()+" "+fmt(C.seedT)})),
+    el("div",{class:"card"},el("div",{class:"lab",text:"Monthly shares"}),el("div",{class:"val",text:CUR()+" "+fmt(C.baseT)})),
+    el("div",{class:"card"},el("div",{class:"lab",text:"Interest and penalties earned"}),el("div",{class:"val",text:CUR()+" "+fmt(C.income)})),
+    el("div",{class:"card"},el("div",{class:"lab",text:"Each seat's share of interest"}),el("div",{class:"val",text:CUR()+" "+fmt(C.per)}))));
   main.append(el("p",{class:"hint",text:"Take-home assumes every loan is paid back in full. Each seat gets its seed and shares back, plus an equal part of all interest and penalties. 'Still owes' and 'Net if nothing more is paid' show what happens if some loans stay unpaid."}));
-  var tb=el("table",{class:"grid ro"}),th=el("tr");["Member","Seats","Seed","Shares","Interest share","Charges","Take-home","Still owes","Net if nothing more is paid"].forEach(function(h){th.append(el("th",{text:h}));});
+  var tb=el("table",{class:"grid ro"}),th=el("tr");["Member","Seats","Seed","Shares","Interest share","Charges (minus = refund)","Take-home","Still owes","Net if nothing more is paid"].forEach(function(h){th.append(el("th",{text:h}));});
   tb.append(el("thead",{},th));var bd=el("tbody"),T={seed:0,shares:0,inc:0,charges:0,take:0,owes:0,net:0,seats:0};
   C.members.forEach(function(o){["seed","shares","inc","charges","take","owes","net","seats"].forEach(function(k){T[k]+=o[k];});
     bd.append(el("tr",{},el("td",{class:"seat",text:o.name}),el("td",{class:"r",text:String(o.seats)}),el("td",{class:"r",text:fmt(o.seed)}),el("td",{class:"r",text:fmt(o.shares)}),el("td",{class:"r",text:fmt(o.inc)}),el("td",{class:"r",text:o.charges?fmt(o.charges):""}),el("td",{class:"r strong",text:fmt(o.take)}),el("td",{class:"r"+(o.owes>0.5?" warn":""),text:o.owes>0.5?fmt(o.owes):""}),el("td",{class:"r",text:fmt(o.net)})));});
@@ -555,5 +581,7 @@ function renderYear(main){
 }
 
 
+window.NK_RELOAD=function(){S=JSON.parse(JSON.stringify(DEFAULT_STATE));loadSaved();ensureMembers();route();}; // newer records arrived
+if(window.NK)NK.onstatus=function(){var b=document.getElementById("savebar");if(b)updateSaveBar(b);};
 route();
 })();

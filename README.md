@@ -1,9 +1,11 @@
-# Sharp Minds Nkhonde (developer package)
+# Bank Bank Nkhonde App
 
-Record-keeping app for a rotating savings and loans group (nkhonde) for the 2026 cycle:
-monthly shares, seed money, loans, repayments, due dates, automatic late penalty, bank charges,
-and the year-end take-home for every member. Plain HTML, CSS and JavaScript. **No framework, no
-build step, no dependencies.** Works offline and installs on Android as a PWA.
+Savings, loans and year-end payouts for village savings groups, even offline.
+
+Developed by **Computer and Networking Solution (CONET), Malawi**, to help village savings groups
+across Africa manage their funds. Contact: conetmalawi@gmail.com
+
+The app keeps records only. It does not hold, send or lend money.
 
 ## Run it
 
@@ -22,6 +24,10 @@ Smoke test (about 10 seconds): `pip install playwright && playwright install chr
 | File | What it is |
 |---|---|
 | `index.html` | Page shell, loads the CSS and JS, registers the service worker |
+| `config.js` | Your Firebase apiKey and projectId |
+| `cloud.js` | Login, groups and sync with Firebase |
+| `firestore.rules` | Who may read and change records. Publish this in Firebase |
+| `auth.js` | Welcome, sign up, log in, password reset. Loads `app.js` after login |
 | `app.js` | All logic (one IIFE). Section map is in the comment at the top |
 | `styles.css` | Theme, tables, cards and the phone layout (`@media (max-width:700px)`) |
 | `sw.js` | Service worker: caches the shell. **Bump `CACHE` on every release** |
@@ -34,28 +40,12 @@ Smoke test (about 10 seconds): `pip install playwright && playwright install chr
 
 | Change | Where |
 |---|---|
-| Default seed, share, interest, penalty, months to repay | `DEFAULT_STATE.settings` at the top of `app.js` (users can also change them on the Admin tab) |
+| Seed, share, interest, penalty, months to repay | Blank for new groups. The admin types them on the Admin tab |
 | The money rules (penalty, due date, repayment order) | `calc()` in `app.js` |
 | Where data is saved | `persist()` (save) and the load block next to `var KEY=` (load) |
 | Default members and seat counts | `MEMBERS_DEFAULT` |
 | Look and feel | `styles.css` (colours are CSS variables in `:root`) |
 | Reports (Excel, Word, PDF) | `buildReport()` and the `sec...` functions build the tables; `xlsxFromReport`, `docxFromReport`, `printPdf` write the files |
-
-## Replacing local storage with a real backend
-
-Today everything is saved in the browser (`localStorage`, key `sharpminds_nkhonde_2026`) on each
-device, and users move data between devices with Backup and Restore (JSON file). The whole state
-is one object, `S`, so a backend is a small change:
-
-1. On start, fetch `S` from your API (replace the `localStorage.getItem(KEY)` load block).
-2. In `persist()`, send `S` to your API (debounce it; it is called on every keystroke).
-3. Keep `ensureMembers()` after loading, it fills defaults for older saved data.
-4. Add sign-in and per-user permissions on the server. The Admin PIN in the app is only a
-   convenience lock. It is not security (it is stored in plain text in `S.pin`).
-
-Suitable choices: Supabase or Firebase (fastest), or your own REST API over SQL. For many
-people entering data at once, move from "one JSON blob" to tables (members, entries by month,
-settings) so edits do not overwrite each other.
 
 ## Android
 
@@ -70,14 +60,13 @@ settings) so edits do not overwrite each other.
 
 ## Known limitations (worth knowing before you build on it)
 
-- Single user per device. No login, no shared data, no audit trail.
-- The "Left in account (running)" figure does not subtract bank charges. Charges are taken from
-  one member's payout at year-end (`S.chargeMember`, default Chifundo). See `calc()`.
+- One admin per group edits; approved members view. If the admin edits on two phones while offline, the app asks which copy to keep. No audit trail.
+- The "Left in account (running)" figure does not subtract bank charges, because a member pays them personally until year-end.
 - An overpayment (more repaid than owed) is shown but not carried forward as a credit.
 - The automatic late penalty is only applied in months that have at least one entry
   (`touched(m)`), so months nobody has typed into yet do not generate penalties.
 - Due dates are whole months, not calendar days.
-- Dates and the year are fixed to 2026 in a few places (`dueLabel`, headings).
+- Each year is a separate book. Unpaid loans are not carried into the next year.
 - Paste from WhatsApp (`parsePaste`) is rule based and only understands lines like
-  `Bertha repaid 100000`, `Chiku 1 loan 500k`, `Gladys late`, `charges 2500`.
+  `Mary repaid 100000`, `John 1 loan 500k`, `Grace late`, `charges 2500`.
 - Excel and Word files are written by hand (no libraries): minimal styling, numbers only, no formulas.
