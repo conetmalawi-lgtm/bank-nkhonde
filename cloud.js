@@ -103,7 +103,7 @@ function apply(doc){
   setMeta({base:doc.updateTime,dirty:false});
 }
 function forget(){del("nk_conflict_"+N.s.uid);del(N.recKey());del(metaKey());delete N.s.gid;delete N.s.role;delete N.s.group;save();}
-function download(text){put("nk_conflict_"+N.s.uid,text);var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download="bank-bank-other-copy-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();}
+function download(text){put("nk_conflict_"+N.s.uid,text);var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download="bank-nkhonde-other-copy-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();}
 function now(){return new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function push(){
   var n=edits,m=meta(),text=clean(get(N.recKey())||"");

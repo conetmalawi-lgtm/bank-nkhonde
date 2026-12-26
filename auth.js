@@ -2,7 +2,7 @@
    and the group window. The app (app.js) is only loaded after login. Passwords are never saved.
    All online work is in cloud.js. */
 (function(){
-var OLD="sharpminds_nkhonde_2026",NAME="Bank Bank Nkhonde App",get=NK.get,put=NK.put,del=NK.del;
+var OLD="sharpminds_nkhonde_2026",NAME="Bank Nkhonde App",get=NK.get,put=NK.put,del=NK.del;
 var root=document.getElementById("app"),bar=document.getElementById("account");
 function el(tag,p){var e=document.createElement(tag);p=p||{};Object.keys(p).forEach(function(k){
   if(k==="text")e.textContent=p[k];else if(k.indexOf("on")===0)e.addEventListener(k.slice(2),p[k]);else e.setAttribute(k,p[k]);});
@@ -150,7 +150,7 @@ function groupWindow(){
     body.textContent="";body.append(el("h2",{text:NK.s.group||"Group"}));
     if(NK.s.role!=="owner"){
       body.append(el("p",{text:"You can see the records. Only the group admin can change them."}),msg,el("button",{"class":"btn ghost",text:"Leave this group",onclick:function(){if(confirm("Leave this group? You will need approval to join again."))NK.leave().then(function(){location.replace(location.pathname);},function(e){msg.textContent=e.message;});}}),el("button",{"class":"btn",text:"Close",onclick:close}));return;}
-    var url=location.origin+location.pathname,text="Join "+NK.s.group+" on the Bank Bank Nkhonde App: "+url+" Sign up, log in, choose Join my group and type this code: "+NK.s.gid;
+    var url=location.origin+location.pathname,text="Join "+NK.s.group+" on the Bank Nkhonde App: "+url+" Sign up, log in, choose Join my group and type this code: "+NK.s.gid;
     body.append(el("p",{text:"Members join with this code:"}),el("div",{"class":"code",text:NK.s.gid}),
       el("a",{"class":"btn",href:"https://wa.me/?text="+encodeURIComponent(text),target:"_blank",rel:"noopener",text:"Share on WhatsApp"}),
       el("p",{"class":"mail",text:"Approve only people you know. Check with them that the request is theirs. Approved members see the whole group's records."}),msg);

@@ -118,3 +118,15 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .authcard .person .btn{width:auto;padding:10px 12px;font-size:14px}
 .mail{font-size:13px;color:var(--mute)}
 .dev{text-align:center;font-size:13px;color:var(--mute);margin:22px 0 0}
+
+/* Lake Malawi scene behind the welcome and login screens */
+.auth{max-width:none;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:32px 16px 245px;
+  background:url(lake.webp) center bottom/auto 310px no-repeat,linear-gradient(180deg,#08361f 0%,#125a3b 50%,#2c7f5a 100%)}
+.auth>*{width:100%;max-width:420px}
+.authtop h1{color:#fff}
+.authtop .sub{color:#d6f0e1}
+.authtop img{border:2px solid rgba(240,197,82,.75)}
+.auth .authcard{box-shadow:0 14px 40px rgba(0,25,14,.38)}
+.dev{color:#e4f5eb;margin:18px 0 0}
+.dev strong{color:#f6d27a}
+@media(min-width:760px){.auth{padding-bottom:330px;background-size:max(100%,1200px) auto,auto}}

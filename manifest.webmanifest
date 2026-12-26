@@ -1,6 +1,6 @@
 {
-  "name": "Bank Bank Nkhonde App",
-  "short_name": "Bank Bank",
+  "name": "Bank Nkhonde App",
+  "short_name": "Bank Nkhonde",
   "description": "Savings and loans group record keeping",
   "start_url": "./index.html",
   "scope": "./",

@@ -1,4 +1,4 @@
-/* Bank Bank Nkhonde, application code. No build step and no dependencies.
+/* Bank Nkhonde, application code. No build step and no dependencies.
    Where to look (search for these names):
      state and saving .... DEFAULT_STATE, persist(), markDirty(), backup(), restoreFile()
      calc() .............. all money rules: balances, loan due dates, penalties, year-end
@@ -120,10 +120,10 @@ function updateSaveBar(b){
 }
 function backup(){
   var blob=new Blob([JSON.stringify(S)],{type:"application/json"});var a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download="bank-bank-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();
+  a.href=URL.createObjectURL(blob);a.download="bank-nkhonde-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();
 }
 function restoreFile(f){
-  var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P||!P.months||!P.settings)throw 0;if(!confirm("Replace everything in the app with this backup?"))return;S=P;ensureMembers();persist();render();}catch(e){alert("That file is not a Bank Bank Nkhonde backup.");}};r.readAsText(f);
+  var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P||!P.months||!P.settings)throw 0;if(!confirm("Replace everything in the app with this backup?"))return;S=P;ensureMembers();persist();render();}catch(e){alert("That file is not a Bank Nkhonde backup.");}};r.readAsText(f);
 }
 function render(){
   app.textContent="";
@@ -132,7 +132,7 @@ function render(){
   var nav=el("div",{class:"tabs"});
   MON.forEach(function(n,i){var m=i+1;var c=el("a",{href:"#month-"+m,class:"tab"+(view==="month-"+m?" act":"")+(touched(m)?" has":""),text:n.slice(0,3)});nav.append(c);});
   nav.append(el("a",{href:"#loans",class:"tab wide"+(view==="loans"?" act":""),text:"Loans"}),el("a",{href:"#year-end",class:"tab wide"+(view==="year-end"?" act":""),text:"Year-end"}),own(el("a",{href:"#members",class:"tab wide"+(view==="members"?" act":""),text:"Members"})),own(el("a",{href:"#paste",class:"tab wide"+(view==="paste"?" act":""),text:"Paste"})),own(el("a",{href:"#admin",class:"tab wide"+(view==="admin"?" act":""),text:"Admin"})),el("a",{href:"#export",class:"tab wide"+(view==="export"?" act":""),text:"Export"}));
-  app.append(el("header",{},el("h1",{text:"Bank Bank Nkhonde"}),el("p",{class:"sub",text:(window.NK&&NK.s&&NK.s.group)||"Community banking record"})),bar,nav);
+  app.append(el("header",{},el("h1",{text:"Bank Nkhonde"}),el("p",{class:"sub",text:(window.NK&&NK.s&&NK.s.group)||"Community banking record"})),bar,nav);
   var main=el("main");app.append(main);var ri=el("input",{type:"file",id:"restore",accept:".json,application/json",style:"display:none"});ri.addEventListener("change",function(){if(ri.files[0])restoreFile(ri.files[0]);ri.value="";});app.append(ri);
   if(view==="loans")renderLoans(main);else if(view==="year-end")renderYear(main);else if(view==="members")renderMembers(main);else if(view==="admin")renderAdmin(main);else if(view==="paste")renderPaste(main);else if(view==="export")renderExport(main);else renderMonth(main,Number(view.split("-")[1]));
   if(RO()&&view.indexOf("month-")===0){main.querySelectorAll("input").forEach(function(i){i.disabled=true;i.placeholder="";});main.querySelectorAll("button,p.hint").forEach(function(x){x.remove();});if(!S.members.length)main.append(el("p",{class:"hint",text:"The group admin has not added any records yet."}));}
@@ -477,7 +477,7 @@ function buildReport(kind,f,t){
   if(kind==="year"||kind==="all")secs.push(secYear(C));
   if(!secs.length)secs.push({title:"Nothing to show",sheet:"Info",head:["Message"],rows:[["No entries for this period."]]});
   var kl=KINDS.filter(function(k){return k[0]===kind;})[0][1];
-  return{title:"Bank Bank Nkhonde, "+kl,sub:(kind==="year"?"Whole year "+YR():rangeLabel(f,t)+" "+YR())+"  |  Made "+new Date().toLocaleDateString(),secs:secs,file:"Bank-Bank-"+kl.replace(/[^A-Za-z]/g,"")+"-"+(kind==="year"?YR():rangeLabel(f,t).replace(/ to /g,"-")+"-"+YR())};
+  return{title:"Bank Nkhonde, "+kl,sub:(kind==="year"?"Whole year "+YR():rangeLabel(f,t)+" "+YR())+"  |  Made "+new Date().toLocaleDateString(),secs:secs,file:"Bank-Nkhonde-"+kl.replace(/[^A-Za-z]/g,"")+"-"+(kind==="year"?YR():rangeLabel(f,t).replace(/ to /g,"-")+"-"+YR())};
 }
 function cellText(v,head){if(typeof v==="number")return(head==="Rate %"||head==="Seats")?String(v):fmt(v);return v===undefined||v===null?"":String(v);}
 function reportHtml(R){
