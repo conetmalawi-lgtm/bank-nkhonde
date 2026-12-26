@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharp Minds Nkhonde 2026</title>
+<meta name="theme-color" content="#167a4e">
+<meta name="description" content="Record keeping for a rotating savings and loans group (nkhonde): shares, loans, repayments, due dates and year-end take-home.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="app.js"></script>
+<script>
+  // Offline support. Works only over https or on localhost, not from file://
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function (e) { console.warn("Service worker failed", e); });
+    });
+  }
+</script>
+</body>
+</html>
