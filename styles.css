@@ -130,3 +130,51 @@ input[type=checkbox]{accent-color:var(--brand);width:18px;height:18px;vertical-a
 .dev{color:#e4f5eb;margin:18px 0 0}
 .dev strong{color:#f6d27a}
 @media(min-width:760px){.auth{padding-bottom:330px;background-size:max(100%,1200px) auto,auto}}
+
+/* Left panel */
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;background:#0b3d27;color:#fff;padding:16px 12px;display:flex;flex-direction:column;gap:2px;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;padding:0 4px 6px}
+.brand img{border-radius:10px}
+.shut{display:none;margin-left:auto;background:none;border:0;color:#fff;font-size:30px;line-height:1;width:44px;height:44px;cursor:pointer}
+.cap{font-size:12px;font-weight:600;color:#a9cfbb;padding:14px 10px 5px}
+.side .tab{display:block;width:100%;flex:none;text-align:left;background:none;border:0;border-radius:9px;box-shadow:none;color:#eaf6ef;font:inherit;font-weight:500;padding:8px 10px;text-decoration:none;cursor:pointer}
+.side .tab:hover{background:rgba(255,255,255,.09)}
+.side .tab.act{background:#fff;color:#0b3d27;font-weight:700}
+.side .tab:focus-visible,.shut:focus-visible,.menubtn:focus-visible,.side .linkbtn:focus-visible{outline:2px solid #f0c552;outline-offset:1px}
+.side #account{margin-top:auto;padding:14px 10px 4px;background:none;flex-wrap:wrap;gap:0 16px;justify-content:flex-start}
+.side #account:not(:empty){border-top:1px solid rgba(255,255,255,.16)}
+.side #account .who{width:100%;margin:0;color:#cfe6da}
+.scrim{display:none}
+.page{min-width:0}
+.page header{display:flex;align-items:center;gap:12px;padding:16px 22px;border-radius:0;border-bottom:3px solid var(--gold)}
+.page header>div{min-width:0}
+.page h1{font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page .sub{margin:0;font-size:13px}
+.page .savebar{margin:0;padding:10px 22px 0;max-width:none}
+.page main{margin:0;padding:0 22px 60px;max-width:1240px}
+.menubtn{display:none;position:relative;flex:none;flex-direction:column;justify-content:center;gap:5px;width:46px;height:46px;padding:0 11px;background:rgba(255,255,255,.14);border:0;border-radius:10px;cursor:pointer}
+.menubtn span{height:2.5px;border-radius:2px;background:#fff}
+.waiting .menubtn::after{content:"";position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#f0c552;border:2px solid #0e5638}
+.mhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:6px}
+.step{display:flex;gap:6px;padding:6px 0 10px}
+.step a,.step .off{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--brand);font-size:24px;line-height:1;text-decoration:none}
+.step .off{opacity:.35}
+.step select{height:44px;min-width:170px;font-weight:600}
+@media(max-width:899px){
+.shell{display:block}
+.side{position:fixed;left:0;width:min(290px,84vw);transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s}
+.menu .side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.4)}
+.menu{overflow:hidden}
+.menu .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+.shut{display:block}
+.menubtn{display:flex}
+.side .tab{padding:11px 10px}
+.step{width:100%}
+.step select{flex:1;min-width:0;font-size:16px}
+.mhead h2{margin-bottom:0}
+.side #account{padding-top:6px}
+.page header{position:sticky;top:0;z-index:10;padding:10px 14px}
+.page .savebar{padding:10px 16px 0}
+.page main{padding:0 16px 60px}
+}

@@ -1,6 +1,6 @@
 /* Service worker: keeps a copy of the app so it opens with no internet.
    With internet it uses the newest files, so changes on GitHub reach phones by themselves. */
-var CACHE = "bank-nkhonde-v8";
+var CACHE = "bank-nkhonde-v10";
 var SHELL = ["./", "index.html", "config.js", "cloud.js", "auth.js", "app.js", "styles.css", "lake.webp", "manifest.webmanifest",
              "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
 

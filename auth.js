@@ -134,7 +134,7 @@ function newScreen(){
 
 /* ---------- the group window ---------- */
 var gbtn;
-function count(){if(NK.s&&NK.s.role==="owner")NK.members().then(function(l){var p=l.filter(function(m){return m.status==="pending";}).length;if(gbtn)gbtn.textContent=p?"Group ("+p+" waiting)":"Group";},function(){});}
+function count(){if(NK.s&&NK.s.role==="owner")NK.members().then(function(l){var p=l.filter(function(m){return m.status==="pending";}).length;document.body.classList.toggle("waiting",p>0);if(gbtn)gbtn.textContent=p?"Group ("+p+" waiting)":"Group";},function(){});}
 function groupWindow(){
   var d=el("dialog",{"class":"grp"}),body=el("div",{"class":"authcard"}),msg=el("p",{"class":"authmsg",role:"status"});
   function close(){d.close();}

@@ -103,8 +103,10 @@ function calc(){
 }
 
 /* ---------- views ---------- */
-var view="month-1";
-function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view=S.members.length||RO()?"month-1":"members";if(RO()&&(view==="members"||view==="admin"||view==="paste"))view="month-1";render();}
+var view="month-1",lastMonth=0;
+// Months opens the month last looked at, or this month if the open year is this year
+function openMonth(){var d=new Date();return lastMonth||(d.getFullYear()===YR()?d.getMonth()+1:1);}
+function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view=S.members.length||RO()?"month-"+openMonth():"members";if(RO()&&(view==="members"||view==="admin"||view==="paste"))view="month-"+openMonth();render();}
 window.addEventListener("hashchange",route);
 function go(v){if(location.hash==="#"+v)route();else location.hash="#"+v;}
 
@@ -114,9 +116,6 @@ function updateSaveBar(b){
   b.textContent="";var nk=window.NK&&NK.opened?NK:null;
   b.className=storeOk&&!(nk&&nk.warn)?"savebar":"savebar warn";
   b.append(el("span",{text:storeOk&&nk?(nk.text||""):storeOk?("Saved on this device"+(lastSaved?" at "+lastSaved:"")+". Press Backup now and then."):"This browser would not save. Use Backup to keep your work."}));
-  var box=el("span",{class:"bk"});
-  box.append(el("button",{class:"btn ghost",text:"Backup",onclick:backup}));if(!RO())box.append(el("button",{class:"btn ghost",text:"Restore",onclick:function(){document.getElementById("restore").click();}}));box.append(el("button",{class:"btn ghost",text:"Export",onclick:function(){location.hash="#export";}}));
-  b.append(box);
 }
 function backup(){
   var blob=new Blob([JSON.stringify(S)],{type:"application/json"});var a=document.createElement("a");
@@ -125,15 +124,32 @@ function backup(){
 function restoreFile(f){
   var r=new FileReader();r.onload=function(){try{var P=JSON.parse(r.result);if(!P||!P.months||!P.settings)throw 0;if(!confirm("Replace everything in the app with this backup?"))return;S=P;ensureMembers();persist();render();}catch(e){alert("That file is not a Bank Nkhonde backup.");}};r.readAsText(f);
 }
+// Left panel: always showing on a computer, opened with the menu button on a phone
+var menuOpen=false,acct=document.getElementById("account");
+function setMenu(on){
+  var was=menuOpen;menuOpen=on;document.body.classList.toggle("menu",on);
+  var b=document.getElementById("menubtn");if(!b)return;b.setAttribute("aria-expanded",on?"true":"false");
+  if(on&&!was)document.querySelector(".shut").focus();else if(was&&!on)b.focus({preventScroll:true});
+}
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&menuOpen)setMenu(false);});
 function render(){
   app.textContent="";
   function own(x){return RO()?"":x;}
   var bar=el("div",{id:"savebar",class:"savebar"});updateSaveBar(bar);
-  var nav=el("div",{class:"tabs"});
-  MON.forEach(function(n,i){var m=i+1;var c=el("a",{href:"#month-"+m,class:"tab"+(view==="month-"+m?" act":"")+(touched(m)?" has":""),text:n.slice(0,3)});nav.append(c);});
-  nav.append(el("a",{href:"#loans",class:"tab wide"+(view==="loans"?" act":""),text:"Loans"}),el("a",{href:"#year-end",class:"tab wide"+(view==="year-end"?" act":""),text:"Year-end"}),own(el("a",{href:"#members",class:"tab wide"+(view==="members"?" act":""),text:"Members"})),own(el("a",{href:"#paste",class:"tab wide"+(view==="paste"?" act":""),text:"Paste"})),own(el("a",{href:"#admin",class:"tab wide"+(view==="admin"?" act":""),text:"Admin"})),el("a",{href:"#export",class:"tab wide"+(view==="export"?" act":""),text:"Export"}));
-  app.append(el("header",{},el("h1",{text:"Bank Nkhonde"}),el("p",{class:"sub",text:(window.NK&&NK.s&&NK.s.group)||"Community banking record"})),bar,nav);
-  var main=el("main");app.append(main);var ri=el("input",{type:"file",id:"restore",accept:".json,application/json",style:"display:none"});ri.addEventListener("change",function(){if(ri.files[0])restoreFile(ri.files[0]);ri.value="";});app.append(ri);
+  function item(v,text){return el("a",{href:"#"+v,class:"tab"+(view===v||(v.indexOf("month-")===0&&view.indexOf("month-")===0)?" act":""),text:text,onclick:function(){setMenu(false);}});}
+  function act(text,f){return el("button",{type:"button",class:"tab",text:text,onclick:function(){setMenu(false);f();}});}
+  var nav=el("nav",{class:"side",id:"side","aria-label":"Menu"},
+    el("div",{class:"brand"},el("img",{src:"icons/icon-192.png",alt:"",width:"38",height:"38"}),el("strong",{text:"Bank Nkhonde"}),el("button",{type:"button",class:"shut",text:"\u00d7","aria-label":"Close menu",onclick:function(){setMenu(false);}})),
+    el("div",{class:"cap",text:"Records "+YR()}),item("month-"+openMonth(),"Months"),item("loans","Loans"),item("year-end","Year-end"),item("export","Export"));
+  if(!RO())nav.append(el("div",{class:"cap",text:"Manage"}),item("members","Members"),item("paste","Paste from WhatsApp"),item("admin","Admin"));
+  nav.append(el("div",{class:"cap",text:"Safe copy"}),act("Backup",backup));
+  if(!RO())nav.append(act("Restore",function(){document.getElementById("restore").click();}));
+  if(acct)nav.append(acct);
+  var head=el("header",{},el("button",{type:"button",class:"menubtn",id:"menubtn","aria-label":"Open menu","aria-controls":"side",onclick:function(){setMenu(true);}},el("span"),el("span"),el("span")),
+    el("div",{},el("h1",{text:(window.NK&&NK.s&&NK.s.group)||"Bank Nkhonde"}),el("p",{class:"sub",text:"Savings and loans record"})));
+  var main=el("main");
+  app.append(el("div",{class:"shell"},nav,el("div",{class:"scrim",onclick:function(){setMenu(false);}}),el("div",{class:"page"},head,bar,main)));setMenu(menuOpen);
+  var ri=el("input",{type:"file",id:"restore",accept:".json,application/json",style:"display:none"});ri.addEventListener("change",function(){if(ri.files[0])restoreFile(ri.files[0]);ri.value="";});app.append(ri);
   if(view==="loans")renderLoans(main);else if(view==="year-end")renderYear(main);else if(view==="members")renderMembers(main);else if(view==="admin")renderAdmin(main);else if(view==="paste")renderPaste(main);else if(view==="export")renderExport(main);else renderMonth(main,Number(view.split("-")[1]));
   if(RO()&&view.indexOf("month-")===0){main.querySelectorAll("input").forEach(function(i){i.disabled=true;i.placeholder="";});main.querySelectorAll("button,p.hint").forEach(function(x){x.remove();});if(!S.members.length)main.append(el("p",{class:"hint",text:"The group admin has not added any records yet."}));}
   
@@ -149,7 +165,12 @@ function inp(m,seat,field,ph,wide){
 var cellRefs={};
 function renderMonth(main,m){
   cellRefs={};
-  main.append(el("h2",{text:MON[m-1]+" "+YR()}));
+  lastMonth=m;
+  var pick=el("select",{id:"mfilter",class:"txt","aria-label":"Month"});
+  MON.forEach(function(n,i){var o=el("option",{value:String(i+1),text:n+(touched(i+1)?" \u2713":"")});if(i+1===m)o.selected=true;pick.append(o);});
+  pick.addEventListener("change",function(){go("month-"+pick.value);});
+  function step(to,sign,word){return to<1||to>12?el("span",{class:"off","aria-hidden":"true",text:sign}):el("a",{href:"#month-"+to,text:sign,"aria-label":word+" month, "+MON[to-1]});}
+  main.append(el("div",{class:"mhead"},el("h2",{text:MON[m-1]+" "+YR()}),el("div",{class:"step"},step(m-1,"\u2039","Previous"),pick,step(m+1,"\u203a","Next"))));
   if(!S.members.length){main.append(el("p",{class:"hint",text:"Add your group's members first, then come back here."}),el("button",{class:"btn",text:"Add members",onclick:function(){go("members");}}));return;}
   if(askAmounts(main))return;
   main.append(el("p",{class:"hint",text:"Leave Rate % blank to use your group's interest of "+num(S.settings.rate)+"%."}));
