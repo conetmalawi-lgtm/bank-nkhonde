@@ -85,7 +85,9 @@ def login(g,e):
     if not g.locator("#li-email").count(): g.click(".btn:has-text('Log in')")
     g.fill("#li-email",e);g.fill("#li-pass","password1");g.click("form .btn");g.wait_for_timeout(1000)
 def setv(g,l,v): g.fill(f"tbody tr:nth-child(1) td[data-label='{l}'] input",str(v))
-def month(g,m): g.click(f"a.tab:has-text('{m}')");g.wait_for_timeout(200)
+def menu(g):
+    if g.locator("#menubtn").is_visible() and g.get_attribute("#menubtn","aria-expanded")!="true": g.click("#menubtn");g.wait_for_timeout(300)
+def month(g,m): menu(g);g.click("a.tab:has-text('Months')");g.wait_for_timeout(100);g.select_option("#mfilter",str("JanFebMarAprMayJunJulAugSepOctNovDec".index(m)//3+1));g.wait_for_timeout(200)
 def cell(g,l): return g.inner_text(f"tbody tr:nth-child(1) td[data-label='{l}']").replace(",","")
 def loan(g): return g.input_value("tbody tr:nth-child(1) td[data-label='New loan'] input")
 def shot(g,n):
@@ -110,14 +112,17 @@ with sync_playwright() as p:
     # member
     cm,M=phone(b);signup(M,"Member","member@example.com");login(M,"member@example.com");M.click("text=Join my group");M.fill("#jn-code","ZZZZZZZZ");M.click("form .btn");M.wait_for_timeout(600);check("wrong code refused","No group" in M.inner_text(".authmsg"))
     M.fill("#jn-code",gid.lower());M.click("form .btn");M.wait_for_timeout(900);check("member waits for approval",M.locator("text=Waiting for approval").count()==1 and "Mary" not in M.evaluate("JSON.stringify(localStorage)"));shot(M,"3")
-    A.reload();A.wait_for_timeout(1500);check("admin sees the request","1 waiting" in A.inner_text("#account"));check("names shown, not only emails",A.inner_text("#account .who")=="Admin" and "'Member'" in str(D));A.click("#account >> text=Group");A.wait_for_timeout(500);shot(A,"4");A.click("text=Approve >> nth=-1");A.wait_for_timeout(600);A.click(".grp >> text=Close");A.wait_for_timeout(300)
+    A.reload();A.wait_for_timeout(1500);check("menu button shows someone is waiting",A.evaluate("document.body.classList.contains('waiting')"));check("admin sees the request","1 waiting" in A.text_content("#account"));check("names shown, not only emails",A.text_content("#account .who")=="Admin" and "'Member'" in str(D));menu(A);A.click("#account >> text=Group");A.wait_for_timeout(500);shot(A,"4");A.click("text=Approve >> nth=-1");A.wait_for_timeout(600);A.click(".grp >> text=Close");A.wait_for_timeout(300)
     M.click("text=Check again");M.wait_for_timeout(1200);month(M,"Jan");check("approved member sees the records",loan(M)=="500000");shot(M,"5")
     check("member cannot change anything",M.locator("main input:enabled").count()==0 and M.locator("a:has-text('Admin')").count()==0 and M.locator("text=Restore").count()==0)
     for v in ["loans","year-end","export","admin","members"]:
         M.evaluate("v=>location.hash=v",v);M.wait_for_timeout(100);check("member view: "+v,"NaN" not in M.inner_text("main") and M.locator("text=Add member").count()==0)
     cm2,M2=phone(b);login(M2,"member@example.com");month(M2,"Jan");check("MEMBER ON A DIFFERENT PHONE finds the records",loan(M2)=="500000")
+    check("menu closes after choosing",M2.get_attribute("#menubtn","aria-expanded")=="false" and not M2.locator("#side").is_visible())
+    check("one Months item in the panel",M2.locator(".side a.tab:has-text('Months')").count()==1 and M2.locator(".side a.tab").count()==4,M2.locator(".side a.tab").count())
+    M2.click(".step a >> nth=-1");M2.wait_for_timeout(200);check("next month button",M2.inner_text("h2").startswith("February"));menu(M2);M2.click("a.tab:has-text('Loans')");M2.wait_for_timeout(200);menu(M2);M2.click("a.tab:has-text('Months')");M2.wait_for_timeout(200);check("Months reopens the month last viewed",M2.inner_text("h2").startswith("February") and M2.input_value("#mfilter")=="2")
     # offline
-    M2.reload();M2.wait_for_timeout(1200);cm2.set_offline(True);M2.reload();M2.wait_for_timeout(1000);check("opens offline",M2.locator(".tabs").count()==1);cm2.set_offline(False)
+    M2.reload();M2.wait_for_timeout(1200);cm2.set_offline(True);M2.reload();M2.wait_for_timeout(1000);check("opens offline",M2.locator(".side").count()==1);cm2.set_offline(False)
     ca.unroute("**/firestore.googleapis.com/**");ca.route("**/firestore.googleapis.com/**",lambda r:r.abort())
     month(A,"Jan");setv(A,"New loan",700000);A.wait_for_timeout(2000);check("offline change kept on phone","go online later" in A.inner_text("#savebar") and "700000" not in data())
     ca.unroute("**/firestore.googleapis.com/**");ca.route("**/firestore.googleapis.com/**",fake);A.evaluate("window.dispatchEvent(new Event('online'))");A.wait_for_timeout(1000);check("goes online when internet returns","700000" in data())
@@ -149,9 +154,10 @@ with sync_playwright() as p:
     with A2.expect_download() as dl: A2.wait_for_timeout(2500)
     check("clash: asks, and backs up the copy not kept",loan(A2)=="700000" and "700000" in data() and "900000" in open(dl.value.path()).read());answer[0]=True
     # removal and log out
-    A.click("#account >> text=Group");A.wait_for_timeout(500);A.click(".person >> text=Remove");A.wait_for_timeout(600);A.click(".grp >> text=Close")
-    M.evaluate("NK.sync()");M.wait_for_timeout(1500);check("removed member loses the records",M.locator(".tabs").count()==0 and "Mary" not in M.evaluate("JSON.stringify(localStorage)"))
-    A2.click("text=Log out");A2.wait_for_timeout(800);check("log out clears the phone",A2.locator(".auth").count()==1 and "Mary" not in A2.evaluate("JSON.stringify(localStorage)"))
+    menu(A);A.click("#account >> text=Group");A.wait_for_timeout(500);A.click(".person >> text=Remove");A.wait_for_timeout(600);A.click(".grp >> text=Close")
+    M.evaluate("NK.sync()");M.wait_for_timeout(1500);check("removed member loses the records",M.locator(".side").count()==0 and "Mary" not in M.evaluate("JSON.stringify(localStorage)"))
+    menu(A2);A2.click("#account >> text=Log out");A2.wait_for_timeout(800);check("log out clears the phone",A2.locator(".auth").count()==1 and "Mary" not in A2.evaluate("JSON.stringify(localStorage)"))
     login(A2,"admin@example.com");month(A2,"Jan");check("records return after logging in again",loan(A2)=="700000")
+    A.set_viewport_size({"width":1280,"height":800});month(A,"Jan");r=A.evaluate("[document.querySelector('.page').getBoundingClientRect(),document.querySelector('.side').getBoundingClientRect()].map(x=>[x.left,x.top])");check("computer: records sit beside the panel",r[0][0]>=230 and abs(r[0][1])<2 and r[1][0]==0 and not A.locator("#menubtn").is_visible(),r)
     check("password never stored","password1" not in A.evaluate("JSON.stringify(localStorage)"));check("no page errors",not errs,errs);b.close()
 srv.shutdown();sys.exit(0 if ok else 1)
