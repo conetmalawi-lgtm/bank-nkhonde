@@ -103,10 +103,10 @@ function calc(){
 }
 
 /* ---------- views ---------- */
-var view="month-1",lastMonth=0;
+var view="home",lastMonth=0;
 // Months opens the month last looked at, or this month if the open year is this year
 function openMonth(){var d=new Date();return lastMonth||(d.getFullYear()===YR()?d.getMonth()+1:1);}
-function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view=S.members.length||RO()?"month-"+openMonth():"members";if(RO()&&(view==="members"||view==="admin"||view==="paste"))view="month-"+openMonth();render();}
+function route(){var h=location.hash.replace("#","");if(/^month-(1[0-2]|[1-9])$/.test(h)||h==="home"||h==="loans"||h==="year-end"||h==="members"||h==="admin"||h==="paste"||h==="export")view=h;else view="home";if(RO()&&(view==="members"||view==="admin"||view==="paste"))view="home";render();}
 window.addEventListener("hashchange",route);
 function go(v){if(location.hash==="#"+v)route();else location.hash="#"+v;}
 
@@ -140,7 +140,7 @@ function render(){
   function act(text,f){return el("button",{type:"button",class:"tab",text:text,onclick:function(){setMenu(false);f();}});}
   var nav=el("nav",{class:"side",id:"side","aria-label":"Menu"},
     el("div",{class:"brand"},el("img",{src:"icons/icon-192.png",alt:"",width:"38",height:"38"}),el("strong",{text:"Bank Nkhonde"}),el("button",{type:"button",class:"shut",text:"\u00d7","aria-label":"Close menu",onclick:function(){setMenu(false);}})),
-    el("div",{class:"cap",text:"Records "+YR()}),item("month-"+openMonth(),"Months"),item("loans","Loans"),item("year-end","Year-end"),item("export","Export"));
+    item("home","Home"),el("div",{class:"cap",text:"Records "+YR()}),item("month-"+openMonth(),"Months"),item("loans","Loans"),item("year-end","Year-end"),item("export","Export"));
   if(!RO())nav.append(el("div",{class:"cap",text:"Manage"}),item("members","Members"),item("paste","Paste from WhatsApp"),item("admin","Admin"));
   nav.append(el("div",{class:"cap",text:"Safe copy"}),act("Backup",backup));
   if(!RO())nav.append(act("Restore",function(){document.getElementById("restore").click();}));
@@ -150,7 +150,7 @@ function render(){
   var main=el("main");
   app.append(el("div",{class:"shell"},nav,el("div",{class:"scrim",onclick:function(){setMenu(false);}}),el("div",{class:"page"},head,bar,main)));setMenu(menuOpen);
   var ri=el("input",{type:"file",id:"restore",accept:".json,application/json",style:"display:none"});ri.addEventListener("change",function(){if(ri.files[0])restoreFile(ri.files[0]);ri.value="";});app.append(ri);
-  if(view==="loans")renderLoans(main);else if(view==="year-end")renderYear(main);else if(view==="members")renderMembers(main);else if(view==="admin")renderAdmin(main);else if(view==="paste")renderPaste(main);else if(view==="export")renderExport(main);else renderMonth(main,Number(view.split("-")[1]));
+  if(view==="home")renderHome(main);else if(view==="loans")renderLoans(main);else if(view==="year-end")renderYear(main);else if(view==="members")renderMembers(main);else if(view==="admin")renderAdmin(main);else if(view==="paste")renderPaste(main);else if(view==="export")renderExport(main);else renderMonth(main,Number(view.split("-")[1]));
   if(RO()&&view.indexOf("month-")===0){main.querySelectorAll("input").forEach(function(i){i.disabled=true;i.placeholder="";});main.querySelectorAll("button,p.hint").forEach(function(x){x.remove();});if(!S.members.length)main.append(el("p",{class:"hint",text:"The group admin has not added any records yet."}));}
   
 }
@@ -267,6 +267,52 @@ function renderMembers(main){
   var add=el("button",{class:"btn",text:"Add member",onclick:function(){var e=nameError(an.value,Number(as.value),-1);if(e){msg.textContent=e;return;}S.members.push([an.value.trim(),Number(as.value)]);buildSeats();markDirty();render();}});
   main.append(el("div",{class:"tools"},an,el("label",{class:"inline"},"Seats ",as),add));
   main.append(msg);
+}
+
+/* ---------- home: the first page after login ---------- */
+function plural(n,w){return n+" "+w+(n===1?"":"s");}
+function renderHome(main){
+  var C=calc(),d=new Date(),ny=d.getFullYear(),M=ny===YR()?d.getMonth()+1:(ny>YR()?12:1),last=0,m;
+  for(m=1;m<=12;m++)if(touched(m))last=m;
+  var nk=window.NK&&NK.opened?NK:null,nm=nk&&nk.s.name.indexOf("@")<0?nk.s.name.trim().split(/\s+/)[0]:"";
+  main.append(el("h2",{class:"hello",text:nm?"Welcome, "+nm:"Welcome"}),
+    el("p",{class:"asof",text:last?"Your group's position from the records up to "+MON[last-1]+" "+YR()+".":(RO()?"The group admin has not added any records yet.":"Follow these steps to get your group ready.")}));
+
+  // A new group: what to do first
+  if(!last){
+    if(RO())return;
+    var noAmt=missing().length>0,noMem=!S.members.length,ol=el("ol",{class:"steps"});
+    [[!noAmt,"Set your group's amounts","Seed, monthly share, interest, penalty and time to repay.","Set amounts",function(){go("admin");},true],
+     [!noMem,"Add your members","Type each name and how many seats they hold.","Add members",function(){go("members");},true],
+     [false,"Record your first month","Enter shares, loans and repayments.","Open "+MON[M-1],function(){go("month-"+M);},!noAmt&&!noMem]].forEach(function(x){
+      var next=!x[0]&&x[5]&&!ol.querySelector(".btn:not(.ghost)");
+      ol.append(el("li",{class:x[0]?"done":""},el("div",{},el("strong",{text:x[1]}),el("p",{text:x[2]})),x[0]?el("span",{class:"ok",text:"\u2713 Done"}):(x[5]?el("button",{class:"btn"+(next?"":" ghost"),text:x[3],onclick:x[4]}):"")));});
+    if(nk&&nk.openGroup)ol.append(el("li",{},el("div",{},el("strong",{text:"Invite members"}),el("p",{text:"Share the group code so they can see the records on their phones."})),el("button",{class:"btn ghost",text:"Get the code",onclick:nk.openGroup})));
+    main.append(ol);return;
+  }
+
+  function card(lab,val,to,warn){return el("a",{class:"card",href:"#"+to},el("div",{class:"lab",text:lab}),el("div",{class:"val"+(warn?" warn":""),text:CUR()+" "+fmt(val)}));}
+  main.append(el("div",{class:"cards"},card("Left in account",C.months[last].balance,"month-"+last),card("Loans still owing",C.owes,"loans",C.owes>0.5),
+    card("Interest and penalties",C.income,"year-end"),card("Collected in "+MON[M-1],C.months[M].collected,"month-"+M)));
+
+  main.append(el("div",{class:"quick"},el("button",{class:"btn",text:(RO()?"View ":"Record ")+MON[M-1],onclick:function(){go("month-"+M);}}),
+    el("button",{class:"btn ghost",text:"See loans",onclick:function(){go("loans");}}),el("button",{class:"btn ghost",text:"Year-end payouts",onclick:function(){go("year-end");}}),
+    nk&&nk.openGroup&&!RO()?el("button",{class:"btn ghost",text:"Invite members",onclick:nk.openGroup}):""));
+
+  // What needs doing
+  var ul=el("ul",{class:"todo"});
+  function row(kind,title,text,f){ul.append(el("li",{class:kind},el("button",{type:"button",onclick:f},el("span",{},el("strong",{text:title}),el("span",{class:"more",text:text})),el("span",{class:"go","aria-hidden":"true",text:"\u203a"}))));}
+  function owing(test){var l=[];SEATS.forEach(function(s){var a=0;C.seats[s.id].tr.forEach(function(x){if(x.rem>0.5&&test(x))a+=x.rem;});if(a>0.5)l.push([s.id,a]);});return l.sort(function(a,b){return b[1]-a[1];});}
+  function names(l){return l.slice(0,3).map(function(x){return x[0]+": "+CUR()+" "+fmt(x[1]);}).join(", ")+(l.length>3?" and "+(l.length-3)+" more":"");}
+  if(nk&&nk.waiting&&nk.openGroup&&!RO())row("info",plural(nk.waiting,"person").replace("persons","people")+" waiting to join","Approve only people you know.",nk.openGroup);
+  function late(x){return x.pd||x.pn||x.dueM<M;}
+  var over=owing(late),due=owing(function(x){return !late(x)&&x.dueM===M;});
+  if(over.length)row("bad",plural(over.length,"overdue loan"),names(over),function(){go("loans");});
+  if(due.length)row("soon",plural(due.length,"loan")+" due in "+MON[M-1],names(due),function(){go("loans");});
+  var rows=(S.months[M]||{}).rows||{},no=SEATS.filter(function(s){return !num((rows[s.id]||{}).share);});
+  if(no.length)row("soon",plural(no.length,"seat")+" with no share recorded for "+MON[M-1],no.slice(0,3).map(function(s){return s.id;}).join(", ")+(no.length>3?" and "+(no.length-3)+" more":""),function(){go("month-"+M);});
+  main.append(el("h3",{text:"Needs attention"}));
+  if(ul.children.length)main.append(ul);else main.append(el("p",{class:"clear",text:"\u2713 Everything is up to date for "+MON[M-1]+"."}));
 }
 
 function renderLoans(main){
@@ -603,6 +649,7 @@ function renderYear(main){
 
 
 window.NK_RELOAD=function(){S=JSON.parse(JSON.stringify(DEFAULT_STATE));loadSaved();ensureMembers();route();}; // newer records arrived
+if(window.NK)NK.onwaiting=function(){if(view==="home")render();};
 if(window.NK)NK.onstatus=function(){var b=document.getElementById("savebar");if(b)updateSaveBar(b);};
 route();
 })();

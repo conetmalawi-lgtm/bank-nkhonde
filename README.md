@@ -29,7 +29,7 @@ Smoke test (about 10 seconds): `pip install playwright && playwright install chr
 | `firestore.rules` | Who may read and change records. Publish this in Firebase |
 | `auth.js` | Welcome, sign up, log in, password reset. Loads `app.js` after login |
 | `app.js` | All logic (one IIFE). Section map is in the comment at the top |
-| `lake.webp` | Lake Malawi picture behind the login screens |
+| `lake.webp` | Lake Malawi photo behind the login screens |
 | `styles.css` | Theme, tables, cards and the phone layout (`@media (max-width:700px)`) |
 | `sw.js` | Service worker: caches the shell. **Bump `CACHE` on every release** |
 | `manifest.webmanifest`, `icons/` | PWA install data and icons |

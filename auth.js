@@ -134,7 +134,7 @@ function newScreen(){
 
 /* ---------- the group window ---------- */
 var gbtn;
-function count(){if(NK.s&&NK.s.role==="owner")NK.members().then(function(l){var p=l.filter(function(m){return m.status==="pending";}).length;document.body.classList.toggle("waiting",p>0);if(gbtn)gbtn.textContent=p?"Group ("+p+" waiting)":"Group";},function(){});}
+function count(){if(NK.s&&NK.s.role==="owner")NK.members().then(function(l){var p=l.filter(function(m){return m.status==="pending";}).length;document.body.classList.toggle("waiting",p>0);var ch=NK.waiting!==p;NK.waiting=p;if(ch&&NK.onwaiting)NK.onwaiting();if(gbtn)gbtn.textContent=p?"Group ("+p+" waiting)":"Group";},function(){});}
 function groupWindow(){
   var d=el("dialog",{"class":"grp"}),body=el("div",{"class":"authcard"}),msg=el("p",{"class":"authmsg",role:"status"});
   function close(){d.close();}
@@ -166,7 +166,7 @@ function groupWindow(){
 /* ---------- open the app ---------- */
 function load(k){window.NK_KEY=k;root.textContent="";var c=document.createElement("script");c.src="app.js";document.body.append(c);}
 function open(){
-  NK.opened=true;window.NK_READONLY=NK.s.role!=="owner";
+  NK.opened=true;NK.openGroup=groupWindow;window.NK_READONLY=NK.s.role!=="owner";
   gbtn=el("button",{"class":"linkbtn",text:"Group",onclick:groupWindow});
   bar.textContent="";bar.append(el("span",{"class":"who",text:NK.s.name}),gbtn,el("button",{"class":"linkbtn",text:"Log out",onclick:logout}));
   NK.onlogin=function(){alert("Please log in again to update your records.");NK.logout();location.replace(location.pathname);};
